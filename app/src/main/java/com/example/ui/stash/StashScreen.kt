@@ -304,7 +304,7 @@ fun StashScreen(
             }
 
             // Active Filters Row (if any)
-            if (filterState.selectedCategory != null || filterState.selectedLocationId != null || filterState.selectedColor != null || filterState.selectedMaterial != null || filterState.selectedDimension != null || filterState.selectedTag != null || filterState.favoritesOnly || filterState.availableOnly) {
+            if (filterState.selectedCategories.isNotEmpty() || filterState.selectedLocationIds.isNotEmpty() || filterState.selectedColors.isNotEmpty() || filterState.selectedMaterials.isNotEmpty() || filterState.selectedDimensions.isNotEmpty() || filterState.selectedTags.isNotEmpty() || filterState.favoritesOnly || filterState.availableOnly) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -425,17 +425,12 @@ fun StashScreen(
             onDismiss = { showFilterSheet = false },
             onToggleFavorites = { viewModel.toggleFavoritesFilter() },
             onToggleAvailableOnly = { viewModel.toggleAvailableOnlyFilter() },
-            onSelectLocation = { viewModel.setLocationFilter(it) },
-            onSelectCategory = { viewModel.setCategoryFilter(it) },
-            onSelectColor = { viewModel.setColorFilter(it) },
-            onSelectMaterial = { viewModel.setMaterialFilter(it) },
-            onSelectDimension = { viewModel.setDimensionFilter(it) },
-            onSelectTag = { viewModel.setTagFilter(it) },
             onSelectSort = { viewModel.setSortOrder(it) },
             onClearAll = {
                 viewModel.clearAllFilters()
                 showFilterSheet = false
-            }
+            },
+            viewModel = viewModel
         )
     }
 }
@@ -815,21 +810,25 @@ fun FilterBottomSheet(
     onDismiss: () -> Unit,
     onToggleFavorites: () -> Unit,
     onToggleAvailableOnly: () -> Unit,
-    onSelectLocation: (String?) -> Unit,
-    onSelectCategory: (String?) -> Unit,
-    onSelectColor: (String?) -> Unit,
-    onSelectMaterial: (String?) -> Unit,
-    onSelectDimension: (String?) -> Unit,
-    onSelectTag: (String?) -> Unit,
     onSelectSort: (SortOrder) -> Unit,
-    onClearAll: () -> Unit
+    onClearAll: () -> Unit,
+    viewModel: CraftStashViewModel // Needed for tags state
 ) {
-    var colorInput by remember { mutableStateOf(filterState.selectedColor ?: "") }
-    var materialInput by remember { mutableStateOf(filterState.selectedMaterial ?: "") }
-    var dimensionInput by remember { mutableStateOf(filterState.selectedDimension ?: "") }
-    var tagInput by remember { mutableStateOf(filterState.selectedTag ?: "") }
+    var colorInput by remember { mutableStateOf(filterState.selectedColors.joinToString(", ")) }
+    var materialInput by remember { mutableStateOf(filterState.selectedMaterials.joinToString(", ")) }
+    var dimensionInput by remember { mutableStateOf(filterState.selectedDimensions.joinToString(", ")) }
 
-    val categories = listOf("All", "Yarn", "Fabric", "Paint & Liquid Media", "Beads & Jewelry", "Paper & Vinyl", "Tools", "Ribbon & Trim")
+    val categories by viewModel.customCategories.collectAsState()
+    
+    // Extract unique tags from all supplies
+    val allSupplies by viewModel.allSupplies.collectAsState()
+    val allTags = remember(allSupplies) {
+        allSupplies.flatMap { it.supply.tags.split(",") }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -849,6 +848,36 @@ fun FilterBottomSheet(
                     Text("Clear All")
                 }
             }
+            
+            // Sort order dropdown
+            var sortExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = sortExpanded,
+                onExpandedChange = { sortExpanded = !sortExpanded }
+            ) {
+                OutlinedTextField(
+                    value = filterState.sortOrder.displayName,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Sort By") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sortExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = sortExpanded,
+                    onDismissRequest = { sortExpanded = false }
+                ) {
+                    SortOrder.entries.forEach { order ->
+                        DropdownMenuItem(
+                            text = { Text(order.displayName) },
+                            onClick = { 
+                                onSelectSort(order)
+                                sortExpanded = false 
+                            }
+                        )
+                    }
+                }
+            }
 
             // Quick toggles
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -866,59 +895,124 @@ fun FilterBottomSheet(
                 )
             }
 
-            // Categories
-            Text("Category", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { cat ->
-                    val isSelected = if (cat == "All") filterState.selectedCategory == null else filterState.selectedCategory.equals(cat, ignoreCase = true)
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = {
-                            onSelectCategory(if (cat == "All") null else if (isSelected) null else cat)
-                        },
-                        label = { Text(cat) }
-                    )
+            // Categories (Dropdown Multi-select)
+            var catExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = catExpanded,
+                onExpandedChange = { catExpanded = !catExpanded }
+            ) {
+                val catText = if (filterState.selectedCategories.isEmpty()) "All Categories" else "${filterState.selectedCategories.size} selected"
+                OutlinedTextField(
+                    value = catText,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Category Filter") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = catExpanded,
+                    onDismissRequest = { catExpanded = false }
+                ) {
+                    categories.forEach { cat ->
+                        val isSelected = filterState.selectedCategories.contains(cat)
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = isSelected, onCheckedChange = null)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(cat)
+                                }
+                            },
+                            onClick = { viewModel.toggleCategoryFilter(cat) }
+                        )
+                    }
                 }
             }
-
-            // Sort order
-            Text("Sort By", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SortOrder.values()) { order ->
-                    FilterChip(
-                        selected = filterState.sortOrder == order,
-                        onClick = { onSelectSort(order) },
-                        label = { Text(order.displayName) }
-                    )
-                }
-            }
-
-            // Filter by Location
+            // Storage Location (Dropdown Multi-select)
             if (locations.isNotEmpty()) {
-                Text("Storage Location", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FilterChip(
-                            selected = filterState.selectedLocationId == null,
-                            onClick = { onSelectLocation(null) },
-                            label = { Text("All Locations") }
-                        )
-                    }
-                    items(locations) { loc ->
-                        FilterChip(
-                            selected = filterState.selectedLocationId == loc.id,
-                            onClick = { onSelectLocation(if (filterState.selectedLocationId == loc.id) null else loc.id) },
-                            label = { Text(loc.name) }
-                        )
+                var locExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = locExpanded,
+                    onExpandedChange = { locExpanded = !locExpanded }
+                ) {
+                    val locText = if (filterState.selectedLocationIds.isEmpty()) "All Locations" else "${filterState.selectedLocationIds.size} selected"
+                    OutlinedTextField(
+                        value = locText,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Storage Location Filter") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = locExpanded,
+                        onDismissRequest = { locExpanded = false }
+                    ) {
+                        locations.forEach { loc ->
+                            val isSelected = filterState.selectedLocationIds.contains(loc.id)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = isSelected, onCheckedChange = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(loc.name)
+                                    }
+                                },
+                                onClick = { viewModel.toggleLocationFilter(loc.id) }
+                            )
+                        }
                     }
                 }
             }
 
-            // Color input
+            // Tags (Dropdown Multi-select)
+            if (allTags.isNotEmpty()) {
+                var tagsExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = tagsExpanded,
+                    onExpandedChange = { tagsExpanded = !tagsExpanded }
+                ) {
+                    val tagsText = if (filterState.selectedTags.isEmpty()) "All Tags" else "${filterState.selectedTags.size} selected"
+                    OutlinedTextField(
+                        value = tagsText,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Tags Filter") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = tagsExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = tagsExpanded,
+                        onDismissRequest = { tagsExpanded = false }
+                    ) {
+                        allTags.forEach { tag ->
+                            val isSelected = filterState.selectedTags.contains(tag)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(checked = isSelected, onCheckedChange = null)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(tag)
+                                    }
+                                },
+                                onClick = { viewModel.toggleTagFilter(tag) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Color input (Multi-select via comma separation)
             OutlinedTextField(
                 value = colorInput,
-                onValueChange = { colorInput = it; onSelectColor(it.ifBlank { null }) },
-                label = { Text("Color") },
+                onValueChange = { 
+                    colorInput = it
+                    // Filter using the set in ViewModel
+                    val set = it.split(",").map { c -> c.trim() }.filter { c -> c.isNotBlank() }.toSet()
+                    viewModel.setColorFilter(set)
+                },
+                label = { Text("Color (comma separated)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -926,8 +1020,12 @@ fun FilterBottomSheet(
             // Material input
             OutlinedTextField(
                 value = materialInput,
-                onValueChange = { materialInput = it; onSelectMaterial(it.ifBlank { null }) },
-                label = { Text("Material") },
+                onValueChange = { 
+                    materialInput = it 
+                    val set = it.split(",").map { c -> c.trim() }.filter { c -> c.isNotBlank() }.toSet()
+                    viewModel.setMaterialFilter(set)
+                },
+                label = { Text("Material (comma separated)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -935,17 +1033,12 @@ fun FilterBottomSheet(
             // Dimensions input
             OutlinedTextField(
                 value = dimensionInput,
-                onValueChange = { dimensionInput = it; onSelectDimension(it.ifBlank { null }) },
-                label = { Text("Dimensions (Length or Width)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Tags input
-            OutlinedTextField(
-                value = tagInput,
-                onValueChange = { tagInput = it; onSelectTag(it.ifBlank { null }) },
-                label = { Text("Tags") },
+                onValueChange = { 
+                    dimensionInput = it
+                    val set = it.split(",").map { c -> c.trim() }.filter { c -> c.isNotBlank() }.toSet()
+                    viewModel.setDimensionFilter(set)
+                },
+                label = { Text("Dimensions (comma separated)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )

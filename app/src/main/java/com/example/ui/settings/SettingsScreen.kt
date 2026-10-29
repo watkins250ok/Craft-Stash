@@ -1,6 +1,8 @@
 package com.example.ui.settings
 
+import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +41,8 @@ fun SettingsScreen(
     var showSampleDataConfirmDialog by remember { mutableStateOf(false) }
     var showClearSampleDataConfirmDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackText by remember { mutableStateOf("") }
 
     // Backup ZIP exporter launcher
     val createBackupLauncher = rememberLauncherForActivityResult(
@@ -120,7 +124,7 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            ThemeMode.values().forEach { mode ->
+                            ThemeMode.entries.forEach { mode ->
                                 val isSelected = currentThemeMode == mode
                                 FilterChip(
                                     selected = isSelected,
@@ -275,6 +279,50 @@ fun SettingsScreen(
                 }
             }
 
+            // App Updates (GitHub flavor only)
+            if (com.example.BuildConfig.ENABLE_UPDATE_CHECKER) {
+                item {
+                    Text(
+                        text = "App Updates",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                item {
+                    Card(
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Check for Updates",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Check the GitHub repository to see if a newer version of Craft Stash is available for download.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/amywatkins/craftstash/releases".toUri())
+                                    context.startActivity(intent)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.SystemUpdate, null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Check for Updates")
+                            }
+                        }
+                    }
+                }
+            }
+
             // Privacy & Architecture
             item {
                 Text(
@@ -304,6 +352,58 @@ fun SettingsScreen(
                         )
                         TextButton(onClick = { showPrivacyDialog = true }) {
                             Text("View Complete Privacy Statement")
+                        }
+                    }
+                }
+            }
+
+            // Support & Feedback Section
+            item {
+                Text(
+                    text = "Support & Feedback",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Help Improve Craft Stash",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "If you enjoy using the app, consider supporting the developer, or send us your suggestions and bug reports!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = {
+                                    val intent = Intent(Intent.ACTION_VIEW, "https://ko-fi.com/amywatkins".toUri())
+                                    context.startActivity(intent)
+                                },
+                                modifier = Modifier.weight(1f).testTag("support_button")
+                            ) {
+                                Icon(Icons.Default.Favorite, null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Support")
+                            }
+                            OutlinedButton(
+                                onClick = { showFeedbackDialog = true },
+                                modifier = Modifier.weight(1f).testTag("feedback_button")
+                            ) {
+                                Icon(Icons.Default.Feedback, null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Feedback")
+                            }
                         }
                     }
                 }
@@ -416,6 +516,50 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showSampleDataConfirmDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+    
+    // Feedback Dialog
+    if (showFeedbackDialog) {
+        AlertDialog(
+            onDismissRequest = { showFeedbackDialog = false },
+            title = { Text("Send Feedback", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Tell us what you think, report a bug, or suggest a feature. " +
+                        "(Note: Android apps cannot send background emails directly. This form submits to our feedback webhook.)", 
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = feedbackText,
+                        onValueChange = { feedbackText = it },
+                        label = { Text("Your Feedback") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp),
+                        maxLines = 5
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.submitFeedback(feedbackText)
+                        showFeedbackDialog = false
+                        feedbackText = ""
+                    },
+                    enabled = feedbackText.isNotBlank()
+                ) {
+                    Text("Submit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeedbackDialog = false }) {
                     Text("Cancel")
                 }
             }

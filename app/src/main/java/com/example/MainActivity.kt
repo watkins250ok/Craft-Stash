@@ -273,7 +273,9 @@ class MainActivity : ComponentActivity() {
                                 viewModel = viewModel,
                                 onNavigateBack = { navController.popBackStack() },
                                 onSelectLocationForFilter = { locId ->
-                                    viewModel.setLocationFilter(locId)
+                                    if (locId != null) {
+                                        viewModel.toggleLocationFilter(locId)
+                                    }
                                     viewModel.selectTab(0)
                                 }
                             )

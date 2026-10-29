@@ -265,6 +265,9 @@ interface AppSettingsDao {
     @Query("SELECT value FROM app_settings WHERE `key` = :key LIMIT 1")
     suspend fun getValue(key: String): String?
 
+    @Query("SELECT value FROM app_settings WHERE `key` = :key LIMIT 1")
+    fun getValueFlow(key: String): Flow<String?>
+
     @Query("SELECT * FROM app_settings")
     suspend fun getAllSettings(): List<AppSettingsEntity>
 

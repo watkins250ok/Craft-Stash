@@ -16,8 +16,8 @@ android {
     applicationId = "io.github.amywatkins.craftstash"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -55,6 +55,19 @@ android {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
+  
+  flavorDimensions += "distribution"
+  productFlavors {
+    create("github") {
+      dimension = "distribution"
+      buildConfigField("Boolean", "ENABLE_UPDATE_CHECKER", "true")
+    }
+    create("fdroid") {
+      dimension = "distribution"
+      buildConfigField("Boolean", "ENABLE_UPDATE_CHECKER", "false")
+    }
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
@@ -76,6 +89,10 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }

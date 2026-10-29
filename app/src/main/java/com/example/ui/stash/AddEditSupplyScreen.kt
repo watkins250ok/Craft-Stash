@@ -132,7 +132,7 @@ fun AddEditSupplyScreen(
         }
     }
 
-    val categories = listOf("Yarn", "Fabric", "Paint & Liquid Media", "Beads & Jewelry", "Paper & Vinyl", "Tools", "Ribbon & Trim", "General Craft")
+    val categories by viewModel.customCategories.collectAsState()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -266,7 +266,7 @@ fun AddEditSupplyScreen(
                         value = category,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Category *") },
+                        label = { Text("Category (Optional)") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                         modifier = Modifier.fillMaxWidth().menuAnchor()
                     )
@@ -274,15 +274,60 @@ fun AddEditSupplyScreen(
                         expanded = catExpanded,
                         onDismissRequest = { catExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                category = ""
+                                catExpanded = false
+                            }
+                        )
                         categories.forEach { cat ->
                             DropdownMenuItem(
-                                text = { Text(cat) },
+                                text = { 
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(cat)
+                                        IconButton(onClick = { 
+                                            viewModel.deleteCategory(cat)
+                                            if (category == cat) category = ""
+                                        }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete Category", tint = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                },
                                 onClick = {
                                     category = cat
                                     catExpanded = false
                                 }
                             )
                         }
+                        
+                        // Add new category inline
+                        var newCatText by remember { mutableStateOf("") }
+                        DropdownMenuItem(
+                            text = {
+                                OutlinedTextField(
+                                    value = newCatText,
+                                    onValueChange = { newCatText = it },
+                                    placeholder = { Text("New category name") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            },
+                            onClick = {},
+                            trailingIcon = {
+                                IconButton(onClick = {
+                                    if (newCatText.isNotBlank()) {
+                                        val newCat = newCatText.trim()
+                                        viewModel.addCategory(newCat)
+                                        category = newCat
+                                        catExpanded = false
+                                        newCatText = ""
+                                    }
+                                }, enabled = newCatText.isNotBlank()) {
+                                    Icon(Icons.Default.Add, contentDescription = "Add category")
+                                }
+                            }
+                        )
                     }
                 }
             }

@@ -264,6 +264,17 @@ class CraftStashRepository(
         filterDao.deleteFilter(filter)
     }
 
+    // App Settings
+    suspend fun getSetting(key: String): String? = withContext(Dispatchers.IO) {
+        settingsDao.getValue(key)
+    }
+
+    fun getSettingFlow(key: String): Flow<String?> = settingsDao.getValueFlow(key)
+
+    suspend fun setSetting(key: String, value: String) = withContext(Dispatchers.IO) {
+        settingsDao.setValue(AppSettingsEntity(key, value))
+    }
+
     // Sample Data Preview
     suspend fun loadSampleData() = withContext(Dispatchers.IO) {
         val locStudio = StorageLocationEntity(
@@ -489,11 +500,5 @@ class CraftStashRepository(
         db.execSQL("DELETE FROM storage_locations WHERE id LIKE 'sample_%'")
     }
 
-    suspend fun getSetting(key: String): String? = withContext(Dispatchers.IO) {
-        settingsDao.getValue(key)
-    }
 
-    suspend fun setSetting(key: String, value: String) = withContext(Dispatchers.IO) {
-        settingsDao.setValue(AppSettingsEntity(key, value))
-    }
 }
