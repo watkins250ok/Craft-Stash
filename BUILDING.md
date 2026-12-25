@@ -12,7 +12,7 @@ This document describes how to build Craft Stash from source using command-line 
 
 ## Toolchain & Dependency Verification
 
-Craft Stash is engineered to be 100% compliant with F-Droid build standards:
+Craft Stash is engineered to be 100% compliant with FOSS build standards:
 - No proprietary Google Play Services or Firebase SDKs.
 - No proprietary crashlytics, telemetry, or advertising libraries.
 - No ML Kit or proprietary barcode models; offline scanning is powered by the Apache-2.0 ZXing Core library.

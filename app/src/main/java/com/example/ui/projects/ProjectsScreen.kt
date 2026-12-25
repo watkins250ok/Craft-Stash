@@ -117,7 +117,7 @@ fun ProjectsScreen(
                                 phaseDropdownExpanded = false
                             }
                         )
-                        ProjectStatus.values().forEach { phase ->
+                        ProjectStatus.entries.forEach { phase ->
                             DropdownMenuItem(
                                 text = { Text(phase.displayName) },
                                 onClick = {

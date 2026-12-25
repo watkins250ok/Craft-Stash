@@ -1,8 +1,8 @@
 package com.example.ui.ideas
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -394,7 +394,7 @@ fun IdeasScreen(
                                         source = source,
                                         onVisit = {
                                             try {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(source.baseUrl))
+                                                val intent = Intent(Intent.ACTION_VIEW, source.baseUrl.toUri())
                                                 context.startActivity(intent)
                                             } catch (_: Exception) {}
                                         },

@@ -167,7 +167,7 @@ fun ProjectDetailScreen(
                                 }
                             )
                             DropdownMenu(expanded = statusExpanded, onDismissRequest = { statusExpanded = false }) {
-                                ProjectStatus.values().forEach { st ->
+                                ProjectStatus.entries.forEach { st ->
                                     DropdownMenuItem(
                                         text = { Text(st.displayName) },
                                         onClick = {
@@ -717,7 +717,7 @@ fun AllocateSupplyDialog(
                 item {
                     Text("Match Assessment:", style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MatchStatus.values().forEach { st ->
+                        MatchStatus.entries.forEach { st ->
                             FilterChip(
                                 selected = matchStatus == st,
                                 onClick = { matchStatus = st },

@@ -19,7 +19,7 @@ Craft Stash is intentionally designed with strict ethical boundaries:
 - **100% Offline & Private:** All data, photos, and project plans stay entirely on your device.
 - **Zero Cloud Accounts or Subscriptions:** No accounts, sign-ins, or recurring fees.
 - **Zero Telemetry or Ads:** No Google Analytics, Firebase, Crashlytics, or tracking libraries.
-- **F-Droid First:** Built using 100% FOSS dependencies.
+- **FOSS First:** Built using 100% FOSS dependencies.
 - **Deterministic Inspiration:** Idea matching runs completely on-device without generative AI or runtime LLMs.
 
 ---

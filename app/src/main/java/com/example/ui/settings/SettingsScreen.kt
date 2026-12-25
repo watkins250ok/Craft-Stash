@@ -279,54 +279,81 @@ fun SettingsScreen(
                 }
             }
 
-            // App Updates (GitHub flavor only)
-            if (com.example.BuildConfig.ENABLE_UPDATE_CHECKER) {
-                item {
-                    Text(
-                        text = "App Updates",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+            // App Updates
+            item {
+                Text(
+                    text = "App Updates",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
-                item {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Check for Updates",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Check the GitHub repository to see if a newer version of Craft Stash is available for download.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/amywatkins/craftstash/releases".toUri())
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.SystemUpdate, null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Check for Updates")
+            item {
+                val updateState by viewModel.updateState.collectAsState()
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Check for Updates",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Check the GitHub repository to see if a newer version of Craft Stash is available for download.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        
+                        when (updateState) {
+                            is CraftStashViewModel.UpdateState.Checking -> {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                            is CraftStashViewModel.UpdateState.UpdateAvailable -> {
+                                val state = updateState as CraftStashViewModel.UpdateState.UpdateAvailable
+                                Text("Version ${state.latestVersion} is available!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(Intent.ACTION_VIEW, state.releaseUrl.toUri())
+                                        context.startActivity(intent)
+                                        viewModel.resetUpdateState()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Download Update")
+                                }
+                            }
+                            is CraftStashViewModel.UpdateState.UpToDate -> {
+                                Text("You are on the latest version!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            is CraftStashViewModel.UpdateState.Error -> {
+                                val state = updateState as CraftStashViewModel.UpdateState.Error
+                                Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
+                            }
+                            else -> {
+                                Button(
+                                    onClick = {
+                                        viewModel.checkForUpdates(com.example.BuildConfig.VERSION_NAME)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.SystemUpdate, null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Check for Updates")
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // Privacy & Architecture
+            // Privacy & Data Ownership
             item {
                 Text(
-                    text = "Privacy & F-Droid Commitment",
+                    text = "Privacy & Data Ownership",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -418,7 +445,7 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Craft Stash v1.0",
+                        text = "Craft Stash v${com.example.BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -500,28 +527,7 @@ fun SettingsScreen(
         )
     }
 
-    // Load Sample Data Dialog
-    if (showSampleDataConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showSampleDataConfirmDialog = false },
-            title = { Text("Load Sample Craft Stash?") },
-            text = { Text("This will add sample cotton yarn, botanical fabric, knitting needles, buttons, and a tote bag project to your collection. You can clear them anytime.") },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.loadSampleData()
-                    showSampleDataConfirmDialog = false
-                }) {
-                    Text("Load Sample Stash")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSampleDataConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-    
+
     // Feedback Dialog
     if (showFeedbackDialog) {
         AlertDialog(
@@ -566,30 +572,7 @@ fun SettingsScreen(
         )
     }
 
-    // Clear Sample Data Dialog
-    if (showClearSampleDataConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearSampleDataConfirmDialog = false },
-            title = { Text("Clear Sample Data?") },
-            text = { Text("This will remove all demo sample records, leaving your own custom supplies and projects untouched.") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.clearSampleData()
-                        showClearSampleDataConfirmDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text("Clear Demo Data")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearSampleDataConfirmDialog = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
+
 
     // Privacy Statement Dialog
     if (showPrivacyDialog) {

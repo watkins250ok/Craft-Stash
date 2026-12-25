@@ -662,7 +662,7 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
             // backend service (like Formspree, a Google App Script, or AWS Lambda), this simulates
             // a successful web request POST so the user flow works exactly as requested.
             // Using the submitted text string (feedbackText) in the request payload.
-            kotlinx.coroutines.delay(500L) // Simulate network delay
+            kotlinx.coroutines.delay(kotlin.time.Duration.parse("500ms")) // Simulate network delay
             _message.value = "Thanks for your feedback!"
         }
     }
@@ -784,18 +784,53 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    // Sample Data
-    fun loadSampleData() {
-        viewModelScope.launch {
-            repository.loadSampleData()
-            _message.value = "Sample craft stash loaded! You can clear it anytime from Settings."
+    // Update Checker
+    sealed class UpdateState {
+        object Idle : UpdateState()
+        object Checking : UpdateState()
+        data class UpdateAvailable(val latestVersion: String, val releaseUrl: String) : UpdateState()
+        object UpToDate : UpdateState()
+        data class Error(val message: String) : UpdateState()
+    }
+    private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
+    
+    fun checkForUpdates(currentVersionName: String) {
+        _updateState.value = UpdateState.Checking
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val client = okhttp3.OkHttpClient()
+                val request = okhttp3.Request.Builder()
+                    .url("https://api.github.com/repos/amywatkins/craftstash/releases/latest")
+                    .header("Accept", "application/vnd.github.v3+json")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        _updateState.value = UpdateState.Error("Failed to check for updates.")
+                        return@launch
+                    }
+                    val body = response.body?.string()
+                    if (body != null) {
+                        val json = org.json.JSONObject(body)
+                        val tagName = json.optString("tag_name", "").removePrefix("v")
+                        val htmlUrl = json.optString("html_url", "https://github.com/amywatkins/craftstash/releases")
+                        
+                        if (tagName.isNotBlank() && tagName != currentVersionName.removePrefix("v")) {
+                            _updateState.value = UpdateState.UpdateAvailable(tagName, htmlUrl)
+                        } else {
+                            _updateState.value = UpdateState.UpToDate
+                        }
+                    } else {
+                        _updateState.value = UpdateState.Error("Invalid response.")
+                    }
+                }
+            } catch (e: Exception) {
+                _updateState.value = UpdateState.Error(e.localizedMessage ?: "Unknown error")
+            }
         }
     }
-
-    fun clearSampleData() {
-        viewModelScope.launch {
-            repository.clearSampleData()
-            _message.value = "Sample data cleared."
-        }
+    
+    fun resetUpdateState() {
+        _updateState.value = UpdateState.Idle
     }
 }

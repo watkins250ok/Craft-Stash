@@ -55,19 +55,6 @@ android {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
-  
-  flavorDimensions += "distribution"
-  productFlavors {
-    create("github") {
-      dimension = "distribution"
-      buildConfigField("Boolean", "ENABLE_UPDATE_CHECKER", "true")
-    }
-    create("fdroid") {
-      dimension = "distribution"
-      buildConfigField("Boolean", "ENABLE_UPDATE_CHECKER", "false")
-    }
-  }
-
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11

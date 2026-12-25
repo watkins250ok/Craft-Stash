@@ -329,8 +329,8 @@ fun StashScreen(
                     icon = Icons.Default.Category,
                     title = "Your Craft Stash is Empty",
                     description = "Start cataloging your yarns, fabrics, threads, beads, and tools to rediscover what you own.",
-                    actionLabel = "Load Sample Stash (Preview)",
-                    onActionClick = { viewModel.loadSampleData() },
+                    actionLabel = "Add Supply",
+                    onActionClick = { onNavigateToDetailedAdd() },
                     modifier = Modifier.weight(1f)
                 )
             } else if (supplies.isEmpty()) {

@@ -24,4 +24,4 @@ Craft Stash relies on the following open-source libraries:
    - License: Apache License 2.0
    - Purpose: Reactive asynchronous flow and state management.
 
-All direct and transitive runtime dependencies use FOSS licenses compatible with F-Droid distribution.
+All direct and transitive runtime dependencies use FOSS licenses compatible with FOSS distribution.
