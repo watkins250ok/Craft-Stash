@@ -3,11 +3,18 @@ package com.example.ui.projects
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import kotlinx.coroutines.launch
+import com.example.data.photo.PhotoManager
+import org.json.JSONArray
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -50,6 +57,7 @@ fun ProjectDetailScreen(
 ) {
     BackHandler { onNavigateBack() }
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val projectFlow = remember(projectId) { viewModel.repository.getProjectFlow(projectId) }
     val projectWithDetails by projectFlow.collectAsState(initial = null)
     val allSupplies by viewModel.allSupplies.collectAsState()
@@ -73,6 +81,30 @@ fun ProjectDetailScreen(
     val project = item.project
     val eval = remember(item, allSupplies, allAllocations) {
         ProjectMatcher.evaluateProject(item, allSupplies, allAllocations)
+    }
+
+    val progressPhotos = remember(project.progressPhotosJson) {
+        try {
+            val array = JSONArray(project.progressPhotosJson.ifBlank { "[]" })
+            List(array.length()) { array.getString(it) }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            coroutineScope.launch {
+                val newPaths = uris.mapNotNull { uri -> PhotoManager.savePhotoFromUri(context, uri) }
+                if (newPaths.isNotEmpty()) {
+                    val newPhotos = progressPhotos + newPaths
+                    val newJson = JSONArray(newPhotos).toString()
+                    viewModel.repository.updateProject(project.copy(progressPhotosJson = newJson))
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -101,37 +133,6 @@ fun ProjectDetailScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            Surface(tonalElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showAddRequirementDialog = true },
-                        modifier = Modifier.weight(1f).testTag("add_requirement_button")
-                    ) {
-                        Icon(Icons.Default.Add, null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add Requirement")
-                    }
-
-                    if (project.status != ProjectStatus.COMPLETED) {
-                        Button(
-                            onClick = { showCompletionDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            modifier = Modifier.weight(1f).testTag("complete_project_button")
-                        ) {
-                            Icon(Icons.Default.DoneAll, null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Mark Completed")
-                        }
-                    }
-                }
-            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -266,6 +267,9 @@ fun ProjectDetailScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
+                    IconButton(onClick = { showAddRequirementDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "Add Requirement")
+                    }
                 }
             }
 
@@ -339,22 +343,45 @@ fun ProjectDetailScreen(
                 }
             }
 
-            // Finished Measurements / Notes
-            if (!project.finishedMeasurements.isNullOrBlank() || project.notes.isNotBlank()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!project.finishedMeasurements.isNullOrBlank()) {
-                                Text("Finished Measurements", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(project.finishedMeasurements!!, style = MaterialTheme.typography.bodyMedium)
+            // Finished Measurements / Notes / Photos
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Notes & Progress Photos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = {
+                                photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) {
+                                Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Add Photo")
                             }
-                            if (project.notes.isNotBlank()) {
-                                Text("Notes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                Text(project.notes, style = MaterialTheme.typography.bodyMedium)
+                        }
+
+                        if (!project.finishedMeasurements.isNullOrBlank()) {
+                            Text("Finished Measurements", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(project.finishedMeasurements!!, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (project.notes.isNotBlank()) {
+                            Text("Notes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(project.notes, style = MaterialTheme.typography.bodyMedium)
+                        }
+
+                        if (progressPhotos.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(progressPhotos) { photoUri ->
+                                    CraftPhotoThumbnail(
+                                        photoUri = photoUri,
+                                        fallbackIcon = Icons.Default.Image,
+                                        modifier = Modifier.size(100.dp).clip(RoundedCornerShape(8.dp))
+                                    )
+                                }
                             }
                         }
                     }

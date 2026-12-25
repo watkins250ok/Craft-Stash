@@ -803,10 +803,15 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
                 val request = okhttp3.Request.Builder()
                     .url("https://api.github.com/repos/amywatkins/craftstash/releases/latest")
                     .header("Accept", "application/vnd.github.v3+json")
+                    .header("User-Agent", "CraftStashApp")
                     .build()
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        _updateState.value = UpdateState.Error("Failed to check for updates.")
+                        if (response.code == 404) {
+                            _updateState.value = UpdateState.Error("No releases found on GitHub yet.")
+                        } else {
+                            _updateState.value = UpdateState.Error("Failed to check for updates. (Code: ${response.code})")
+                        }
                         return@launch
                     }
                     val body = response.body?.string()
