@@ -807,7 +807,7 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
             try {
                 val client = okhttp3.OkHttpClient()
                 val request = okhttp3.Request.Builder()
-                    .url("https://api.github.com/repos/amywatkins/craftstash/releases/latest")
+                    .url("https://api.github.com/repos/watkins250ok/craftstash/releases/latest")
                     .header("Accept", "application/vnd.github.v3+json")
                     .header("User-Agent", "CraftStashApp")
                     .build()
@@ -824,7 +824,7 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
                     if (body != null) {
                         val json = org.json.JSONObject(body)
                         val tagName = json.optString("tag_name", "").removePrefix("v")
-                        val htmlUrl = json.optString("html_url", "https://github.com/amywatkins/craftstash/releases")
+                        val htmlUrl = json.optString("html_url", "https://github.com/watkins250ok/craftstash/releases")
                         
                         if (tagName.isNotBlank() && tagName != currentVersionName.removePrefix("v")) {
                             _updateState.value = UpdateState.UpdateAvailable(tagName, htmlUrl)
