@@ -462,10 +462,14 @@ fun IdeasScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(200.dp)
+                            .wrapContentHeight()
                             .clip(RoundedCornerShape(8.dp))
                     ) {
-                        CraftPhotoThumbnail(photoUri = item.photoUri, modifier = Modifier.fillMaxSize())
+                        CraftPhotoThumbnail(
+                            photoUri = item.photoUri, 
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth
+                        )
                     }
                     
                     if (item.notes.isNotBlank()) {

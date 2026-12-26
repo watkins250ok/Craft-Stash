@@ -32,7 +32,8 @@ fun CraftPhotoThumbnail(
     photoUri: String?,
     modifier: Modifier = Modifier,
     contentDescription: String = "Craft item photo",
-    fallbackIcon: ImageVector = Icons.Default.Category
+    fallbackIcon: ImageVector = Icons.Default.Category,
+    contentScale: ContentScale = ContentScale.Crop
 ) {
     Box(
         modifier = modifier
@@ -50,7 +51,7 @@ fun CraftPhotoThumbnail(
                     .build(),
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = contentScale
             )
         } else {
             Icon(
