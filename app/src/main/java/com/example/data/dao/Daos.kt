@@ -241,6 +241,9 @@ interface InspirationGalleryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGalleryItem(item: InspirationGalleryItemEntity)
 
+    @Update
+    suspend fun updateGalleryItem(item: InspirationGalleryItemEntity)
+
     @Delete
     suspend fun deleteGalleryItem(item: InspirationGalleryItemEntity)
 }

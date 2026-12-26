@@ -249,6 +249,10 @@ class CraftStashRepository(
         galleryDao.deleteGalleryItem(item)
     }
 
+    suspend fun updateGalleryItem(item: InspirationGalleryItemEntity) = withContext(Dispatchers.IO) {
+        galleryDao.updateGalleryItem(item)
+    }
+
     // Saved filters
     suspend fun saveFilter(name: String, filterJson: String) = withContext(Dispatchers.IO) {
         filterDao.insertFilter(

@@ -243,6 +243,7 @@ data class InspirationGalleryItemEntity(
     val sourceUrl: String = "",
     val notes: String = "",
     val tags: String = "", // comma-separated tags
+    val additionalPhotosJson: String = "", // JSON list of relative file names
     val createdAt: Long = System.currentTimeMillis()
 )
 

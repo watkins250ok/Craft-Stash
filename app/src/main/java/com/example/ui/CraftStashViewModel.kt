@@ -734,6 +734,12 @@ class CraftStashViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun updateGalleryItem(item: InspirationGalleryItemEntity) {
+        viewModelScope.launch {
+            repository.updateGalleryItem(item)
+        }
+    }
+
     // Backup & Restore
     fun createBackup(outputUri: Uri, onComplete: (Boolean, String) -> Unit) {
         viewModelScope.launch {

@@ -38,8 +38,6 @@ fun SettingsScreen(
     var validationResult by remember { mutableStateOf<BackupValidationResult?>(null) }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
-    var showSampleDataConfirmDialog by remember { mutableStateOf(false) }
-    var showClearSampleDataConfirmDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
@@ -234,55 +232,10 @@ fun SettingsScreen(
                 }
             }
 
-            // Sample Data Section
+            // Support, Feedback & Updates Section
             item {
                 Text(
-                    text = "Sample Collection Preview",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Explore with Sample Craft Supplies",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Load an optional starter stash (worsted cotton yarn, botanical floral fabric, circular bamboo knitting needles, olive wood buttons, and a market tote bag project) to preview how Craft Stash organizes supplies and matches requirements.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { showSampleDataConfirmDialog = true },
-                                modifier = Modifier.weight(1f).testTag("load_sample_data_button")
-                            ) {
-                                Text("Load Sample Data")
-                            }
-                            OutlinedButton(
-                                onClick = { showClearSampleDataConfirmDialog = true },
-                                modifier = Modifier.weight(1f).testTag("clear_sample_data_button")
-                            ) {
-                                Text("Clear Sample Data")
-                            }
-                        }
-                    }
-                }
-            }
-
-            // App Updates
-            item {
-                Text(
-                    text = "App Updates",
+                    text = "Support, Feedback & Updates",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
@@ -291,110 +244,6 @@ fun SettingsScreen(
 
             item {
                 val updateState by viewModel.updateState.collectAsState()
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Check for Updates",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Check the GitHub repository to see if a newer version of Craft Stash is available for download.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        
-                        when (updateState) {
-                            is CraftStashViewModel.UpdateState.Checking -> {
-                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                            }
-                            is CraftStashViewModel.UpdateState.UpdateAvailable -> {
-                                val state = updateState as CraftStashViewModel.UpdateState.UpdateAvailable
-                                Text("Version ${state.latestVersion} is available!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                Button(
-                                    onClick = {
-                                        val intent = Intent(Intent.ACTION_VIEW, state.releaseUrl.toUri())
-                                        context.startActivity(intent)
-                                        viewModel.resetUpdateState()
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Download Update")
-                                }
-                            }
-                            is CraftStashViewModel.UpdateState.UpToDate -> {
-                                Text("You are on the latest version!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
-                            is CraftStashViewModel.UpdateState.Error -> {
-                                val state = updateState as CraftStashViewModel.UpdateState.Error
-                                Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
-                            }
-                            else -> {
-                                Button(
-                                    onClick = {
-                                        viewModel.checkForUpdates(com.example.BuildConfig.VERSION_NAME)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.SystemUpdate, null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Check for Updates")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Privacy & Data Ownership
-            item {
-                Text(
-                    text = "Privacy & Data Ownership",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("100% Offline & Private", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            text = "• All supplies, batches, photos, locations, and projects are stored exclusively on your device in a local Room database.\n• No tracking, analytics, telemetry, or remote servers.\n• Barcode scanning runs 100% offline via FOSS ZXing.\n• Web searches and inspiration sites open in your external browser only upon explicit request.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        TextButton(onClick = { showPrivacyDialog = true }) {
-                            Text("View Complete Privacy Statement")
-                        }
-                    }
-                }
-            }
-
-            // Support & Feedback Section
-            item {
-                Text(
-                    text = "Support & Feedback",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            item {
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
@@ -432,9 +281,101 @@ fun SettingsScreen(
                                 Text("Feedback")
                             }
                         }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        
+                        Text(
+                            text = "Check for Updates",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Check the GitHub repository to see if a newer version of Craft Stash is available for download.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        
+                        when (updateState) {
+                            is CraftStashViewModel.UpdateState.Checking -> {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                            is CraftStashViewModel.UpdateState.UpdateAvailable -> {
+                                val state = updateState as CraftStashViewModel.UpdateState.UpdateAvailable
+                                Text("Version ${state.latestVersion} is available!", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(Intent.ACTION_VIEW, state.releaseUrl.toUri())
+                                        context.startActivity(intent)
+                                        viewModel.resetUpdateState()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Download Update")
+                                }
+                            }
+                            is CraftStashViewModel.UpdateState.UpToDate -> {
+                                Text("You are up to date! (v${com.example.BuildConfig.VERSION_NAME})", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            is CraftStashViewModel.UpdateState.Error -> {
+                                val state = updateState as CraftStashViewModel.UpdateState.Error
+                                Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
+                            }
+                            else -> {
+                                Button(
+                                    onClick = {
+                                        viewModel.checkForUpdates(com.example.BuildConfig.VERSION_NAME)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.SystemUpdate, null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Check for Updates")
+                                }
+                            }
+                        }
                     }
                 }
             }
+
+
+
+
+
+            // Privacy & Data Ownership
+            item {
+                Text(
+                    text = "Privacy & Data Ownership",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("100% Offline & Private", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = "• All supplies, batches, photos, locations, and projects are stored exclusively on your device in a local Room database.\n• No tracking, analytics, telemetry, or remote servers.\n• Barcode scanning runs 100% offline via FOSS ZXing.\n• Web searches and inspiration sites open in your external browser only upon explicit request.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { showPrivacyDialog = true }) {
+                            Text("View Complete Privacy Statement")
+                        }
+                    }
+                }
+            }
+
+
 
             // About / Version info
             item {

@@ -43,6 +43,7 @@ import com.example.ui.common.CraftTagChip
 import com.example.ui.common.EmptyStateView
 import kotlinx.coroutines.launch
 import java.util.UUID
+import org.json.JSONArray
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -64,6 +65,33 @@ fun IdeasScreen(
     var isTagFilterExpanded by remember { mutableStateOf(false) }
     var selectedDirectoryTagFilters by remember { mutableStateOf(setOf<String>()) }
 
+    var viewingGalleryItem by remember { mutableStateOf<InspirationGalleryItemEntity?>(null) }
+    
+    val additionalImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty() && viewingGalleryItem != null) {
+            coroutineScope.launch {
+                val newPaths = uris.mapNotNull { uri -> com.example.data.photo.PhotoManager.savePhotoFromUri(context, uri) }
+                if (newPaths.isNotEmpty()) {
+                    val item = viewingGalleryItem!!
+                    val additionalPhotos = try {
+                        val array = org.json.JSONArray(item.additionalPhotosJson.ifBlank { "[]" })
+                        List(array.length()) { array.getString(it) }
+                    } catch (e: Exception) {
+                        emptyList<String>()
+                    }
+                    val newPhotos = additionalPhotos + newPaths
+                    val newJson = org.json.JSONArray(newPhotos).toString()
+                    val updated = item.copy(additionalPhotosJson = newJson)
+                    viewModel.updateGalleryItem(updated)
+                    viewingGalleryItem = updated
+                }
+            }
+        }
+    }
+    
+    var editingGalleryItem by remember { mutableStateOf<InspirationGalleryItemEntity?>(null) }
     var showAddGalleryDialog by remember { mutableStateOf(false) }
     var newGalleryPhotoUri by remember { mutableStateOf<String?>(null) }
     var newGallerySourceUrl by remember { mutableStateOf("") }
@@ -214,27 +242,33 @@ fun IdeasScreen(
                     // TAB 0: Inspiration Gallery
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (allGalleryTags.isNotEmpty()) {
-                            LazyRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                item {
-                                    FilterChip(
-                                        selected = selectedGalleryTagFilter == null,
-                                        onClick = { selectedGalleryTagFilter = null },
-                                        label = { Text("All Tags") }
-                                    )
+                            var tagDropdownExpanded by remember { mutableStateOf(false) }
+                            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                OutlinedButton(onClick = { tagDropdownExpanded = true }) {
+                                    Icon(Icons.Default.FilterList, contentDescription = "Filter by Tags", modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (selectedGalleryTagFilter == null) "All Tags" else selectedGalleryTagFilter!!)
                                 }
-                                items(allGalleryTags) { tag ->
-                                    FilterChip(
-                                        selected = selectedGalleryTagFilter.equals(tag, ignoreCase = true),
+                                DropdownMenu(
+                                    expanded = tagDropdownExpanded,
+                                    onDismissRequest = { tagDropdownExpanded = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Tags") },
                                         onClick = {
-                                            selectedGalleryTagFilter = if (selectedGalleryTagFilter.equals(tag, ignoreCase = true)) null else tag
-                                        },
-                                        label = { Text(tag) }
+                                            selectedGalleryTagFilter = null
+                                            tagDropdownExpanded = false
+                                        }
                                     )
+                                    allGalleryTags.forEach { tag ->
+                                        DropdownMenuItem(
+                                            text = { Text(tag) },
+                                            onClick = {
+                                                selectedGalleryTagFilter = tag
+                                                tagDropdownExpanded = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -266,11 +300,7 @@ fun IdeasScreen(
                                             items(filteredGalleryItems, key = { it.id }) { item ->
                                                 GalleryThumbnailCard(
                                                     item = item,
-                                                    onConvertToProject = {
-                                                        viewModel.prepareProjectFromGallery(item)
-                                                        onNavigateToAddProject()
-                                                    },
-                                                    onDelete = { viewModel.deleteGalleryItem(item) }
+                                                    onClick = { viewingGalleryItem = item }
                                                 )
                                             }
                                         }
@@ -286,11 +316,7 @@ fun IdeasScreen(
                                             items(filteredGalleryItems, key = { it.id }) { item ->
                                                 GalleryMasonryCard(
                                                     item = item,
-                                                    onConvertToProject = {
-                                                        viewModel.prepareProjectFromGallery(item)
-                                                        onNavigateToAddProject()
-                                                    },
-                                                    onDelete = { viewModel.deleteGalleryItem(item) }
+                                                    onClick = { viewingGalleryItem = item }
                                                 )
                                             }
                                         }
@@ -410,12 +436,178 @@ fun IdeasScreen(
         }
     }
 
+    if (viewingGalleryItem != null) {
+        val item = viewingGalleryItem!!
+        val additionalPhotos = remember(item.additionalPhotosJson) {
+            try {
+                val array = org.json.JSONArray(item.additionalPhotosJson.ifBlank { "[]" })
+                List(array.length()) { array.getString(it) }
+            } catch (e: Exception) {
+                emptyList<String>()
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = { viewingGalleryItem = null },
+            title = {
+                Text("Inspiration Details", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    ) {
+                        CraftPhotoThumbnail(photoUri = item.photoUri, modifier = Modifier.fillMaxSize())
+                    }
+                    
+                    if (item.notes.isNotBlank()) {
+                        Text("Notes: ${item.notes}", style = MaterialTheme.typography.bodyMedium)
+                    }
+
+                    if (item.sourceUrl.isNotBlank()) {
+                        Text(
+                            text = "Source: ${item.sourceUrl}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW, item.sourceUrl.toUri())
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {}
+                            }
+                        )
+                    }
+
+                    if (item.tags.isNotBlank()) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            item.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }.forEach { tag ->
+                                CraftTagChip(tag)
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Additional Photos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = {
+                            additionalImagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }) {
+                            Icon(Icons.Default.AddAPhoto, contentDescription = "Add Photos")
+                        }
+                    }
+
+                    if (additionalPhotos.isNotEmpty()) {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(additionalPhotos) { photoUri ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                ) {
+                                    CraftPhotoThumbnail(photoUri = photoUri, modifier = Modifier.fillMaxSize())
+                                    IconButton(
+                                        onClick = {
+                                            val newPhotos = additionalPhotos - photoUri
+                                            val newJson = org.json.JSONArray(newPhotos).toString()
+                                            val updated = item.copy(additionalPhotosJson = newJson)
+                                            viewModel.updateGalleryItem(updated)
+                                            viewingGalleryItem = updated
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(4.dp)
+                                            .size(24.dp)
+                                            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.size(12.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        IconButton(
+                            onClick = {
+                                editingGalleryItem = item
+                                newGalleryPhotoUri = item.photoUri
+                                newGallerySourceUrl = item.sourceUrl
+                                newGalleryNotes = item.notes
+                                newGallerySelectedTags = item.tags.split(",").map { it.trim() }.filter { it.isNotBlank() }.toSet()
+                                newGalleryNewTagInput = ""
+                                showAddGalleryDialog = true
+                                viewingGalleryItem = null
+                            }
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        }
+
+                        IconButton(
+                            onClick = {
+                                viewModel.deleteGalleryItem(item)
+                                viewingGalleryItem = null
+                            }
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                        
+                        Button(
+                            onClick = {
+                                viewModel.prepareProjectFromGallery(item)
+                                onNavigateToAddProject()
+                                viewingGalleryItem = null
+                            }
+                        ) {
+                            Icon(Icons.Default.DesignServices, null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("To Project")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewingGalleryItem = null }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
     // Add Gallery Item Dialog
     if (showAddGalleryDialog) {
         val existingTags = allGalleryTags
         AlertDialog(
-            onDismissRequest = { showAddGalleryDialog = false },
-            title = { Text("Add Inspiration Image", fontWeight = FontWeight.Bold) },
+            onDismissRequest = { 
+                showAddGalleryDialog = false 
+                editingGalleryItem = null
+            },
+            title = { Text(if (editingGalleryItem != null) "Edit Inspiration Image" else "Add Inspiration Image", fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier
@@ -451,6 +643,7 @@ fun IdeasScreen(
 
                     Text("Tags", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     if (existingTags.isNotEmpty()) {
+                        @OptIn(ExperimentalLayoutApi::class)
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -499,22 +692,36 @@ fun IdeasScreen(
                 Button(
                     onClick = {
                         newGalleryPhotoUri?.let { uri ->
-                            viewModel.addGalleryItem(
-                                photoUri = uri,
-                                sourceUrl = newGallerySourceUrl,
-                                notes = newGalleryNotes,
-                                tags = newGallerySelectedTags.toList()
-                            )
+                            if (editingGalleryItem != null) {
+                                val updated = editingGalleryItem!!.copy(
+                                    photoUri = uri,
+                                    sourceUrl = newGallerySourceUrl,
+                                    notes = newGalleryNotes,
+                                    tags = newGallerySelectedTags.joinToString(",")
+                                )
+                                viewModel.updateGalleryItem(updated)
+                            } else {
+                                viewModel.addGalleryItem(
+                                    photoUri = uri,
+                                    sourceUrl = newGallerySourceUrl,
+                                    notes = newGalleryNotes,
+                                    tags = newGallerySelectedTags.toList()
+                                )
+                            }
                         }
                         showAddGalleryDialog = false
+                        editingGalleryItem = null
                     },
                     enabled = newGalleryPhotoUri != null
                 ) {
-                    Text("Save to Gallery")
+                    Text(if (editingGalleryItem != null) "Update" else "Save to Gallery")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddGalleryDialog = false }) {
+                TextButton(onClick = { 
+                    showAddGalleryDialog = false 
+                    editingGalleryItem = null
+                }) {
                     Text("Cancel")
                 }
             }
@@ -703,8 +910,7 @@ enum class GalleryViewMode {
 @Composable
 fun GalleryThumbnailCard(
     item: InspirationGalleryItemEntity,
-    onConvertToProject: () -> Unit,
-    onDelete: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -713,36 +919,10 @@ fun GalleryThumbnailCard(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            .clickable(onClick = onClick)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             CraftPhotoThumbnail(photoUri = item.photoUri, modifier = Modifier.fillMaxSize())
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
-                }
-            }
-
-            Button(
-                onClick = onConvertToProject,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(4.dp)
-            ) {
-                Text("To Project", style = MaterialTheme.typography.labelSmall)
-            }
         }
     }
 }
@@ -751,14 +931,13 @@ fun GalleryThumbnailCard(
 @Composable
 fun GalleryMasonryCard(
     item: InspirationGalleryItemEntity,
-    onConvertToProject: () -> Unit,
-    onDelete: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column {
             Box(
@@ -767,16 +946,6 @@ fun GalleryMasonryCard(
                     .height(200.dp)
             ) {
                 CraftPhotoThumbnail(photoUri = item.photoUri, modifier = Modifier.fillMaxSize())
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(28.dp)
-                        .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.White, modifier = Modifier.size(14.dp))
-                }
             }
 
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -808,16 +977,6 @@ fun GalleryMasonryCard(
                             CraftTagChip(tag)
                         }
                     }
-                }
-
-                Button(
-                    onClick = onConvertToProject,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.DesignServices, null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Convert to Project", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
